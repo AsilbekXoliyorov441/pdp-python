@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python: fayllar bilan ishlash</title>
+<style>
+:root{
+  --bg:#0e1320; --panel:#172033; --panel2:#1e2940; --line:#2e3b57;
+  --text:#f3f6fb; --muted:#bfc9dc; --accent:#ffd257; --accent-ink:#1a1400;
+  --blue:#7cc0ff; --green:#7ee2a8; --red:#ff8a8a; --warn-bg:#3a1f22; --warn-line:#7a3a40;
+  --ok-bg:#16302a; --ok-line:#2f6b55;
+  --ed-bg:#1b2232; --ed-head:#232d42; --ed-gutter:#7d8aa5;
+  --t-kw:#ff9ecf; --t-str:#a6e88a; --t-num:#ffc66d; --t-com:#8b98b3; --t-fn:#7cc0ff; --t-bi:#6ee0d6; --t-esc:#ffb86c;
+}
+body[data-theme="light"]{
+  --bg:#ffffff; --panel:#f1f4f9; --panel2:#e6ebf3; --line:#c7d0de;
+  --text:#0b1020; --muted:#36415a; --accent:#b45309; --accent-ink:#ffffff;
+  --blue:#0a58c2; --green:#0f7a43; --red:#b42318; --warn-bg:#fdecec; --warn-line:#e7a6a6;
+  --ok-bg:#e7f6ee; --ok-line:#93cfae;
+  --ed-bg:#fbfbf8; --ed-head:#eceee6; --ed-gutter:#6b7280;
+  --t-kw:#a3127a; --t-str:#1d7a16; --t-num:#a35200; --t-com:#5f6b80; --t-fn:#0a58c2; --t-bi:#00727a; --t-esc:#b4460a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg)}
+body{color:var(--text);font-family:"Segoe UI",Ubuntu,"Noto Sans","DejaVu Sans",Arial,sans-serif;font-size:28px;line-height:1.35}
+code,.mono,pre{font-family:Consolas,"Ubuntu Mono","DejaVu Sans Mono","Liberation Mono",monospace}
+
+/* 1920x1080 sahna, oyna kichik bo'lsa butunligicha kichrayadi */
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;display:grid;grid-template-columns:290px 1fr;grid-template-rows:88px 1fr;background:var(--bg)}
+
+/* ---------- yuqori panel ---------- */
+header{grid-column:1/3;display:flex;align-items:center;gap:24px;padding:0 28px;background:var(--panel);border-bottom:2px solid var(--line);position:relative}
+header .brand{font-weight:700;font-size:28px;white-space:nowrap}
+header .brand span{color:var(--accent)}
+.nav{display:flex;align-items:center;gap:12px;margin-left:auto}
+.btn{font:inherit;font-size:24px;font-weight:600;color:var(--text);background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:8px 18px;cursor:pointer;line-height:1.2}
+.btn:hover{border-color:var(--accent)}
+.btn:focus-visible,.seg button:focus-visible,.topics button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#progress{font-size:28px;font-weight:700;min-width:120px;text-align:center;font-variant-numeric:tabular-nums}
+#bar{position:absolute;left:0;bottom:-2px;height:5px;background:var(--accent);transition:width .25s}
+.seg{display:flex;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{font:inherit;font-size:24px;font-weight:700;padding:8px 22px;border:0;background:var(--panel2);color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg-label{font-size:22px;color:var(--muted);font-weight:600}
+
+/* ---------- chap panel ---------- */
+aside{background:var(--panel);border-right:2px solid var(--line);padding:18px 12px;overflow:hidden}
+aside h3{margin:0 10px 10px;font-size:20px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.topics{list-style:none;margin:0;padding:0}
+.topics button{display:flex;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;gap:10px;width:100%;text-align:left;font:inherit;font-size:22px;line-height:1.25;color:var(--text);background:transparent;border:0;border-radius:10px;padding:9px 10px;cursor:pointer}
+.topics button .k{color:var(--muted);min-width:28px;font-variant-numeric:tabular-nums}
+.topics button:hover{background:var(--panel2)}
+.topics button.active{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.topics button.active .k{color:var(--accent-ink)}
+
+/* ---------- slaydlar ---------- */
+main{position:relative;overflow:hidden}
+.slide{position:absolute;inset:0;padding:26px 44px 26px;display:none;flex-direction:column;gap:18px;overflow:hidden}
+.slide.active{display:flex}
+.slide h2{margin:0;font-size:46px;line-height:1.15}
+.slide h2 .tag{display:inline-block;vertical-align:middle;font-size:22px;font-weight:700;background:var(--panel2);border:2px solid var(--line);color:var(--muted);border-radius:999px;padding:2px 14px;margin-left:14px}
+.lead{margin:0;font-size:30px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:28px;flex:1;min-height:0}
+.cols.even{grid-template-columns:1fr 1fr}
+.col{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+.box{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:14px 20px}
+.box h4{margin:0 0 6px;font-size:22px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.box p{margin:4px 0}
+.box ul,.box ol{margin:4px 0;padding-left:34px}
+.box li{margin:4px 0}
+.box.warn{background:var(--warn-bg);border-color:var(--warn-line)}
+.box.warn h4{color:var(--red)}
+.box.ok{background:var(--ok-bg);border-color:var(--ok-line)}
+.box.ok h4{color:var(--green)}
+.box.try h4{color:var(--blue)}
+.err{margin:6px 0 10px}
+.err:last-child{margin-bottom:0}
+.err .msg{display:block;font-family:Consolas,"Ubuntu Mono","DejaVu Sans Mono",monospace;font-size:24px;color:var(--red);font-weight:700;word-break:break-word}
+.err .fix{display:block}
+.err .fix::before{content:"Yechim: ";font-weight:700;color:var(--green)}
+code.i{font-size:.9em;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:0 7px;white-space:nowrap}
+b.hl{color:var(--accent)}
+
+/* OS ga bog'liq qismlar */
+body[data-os="win"] .os-ubu{display:none !important}
+body[data-os="ubu"] .os-win{display:none !important}
+
+/* terminal: har doim qora */
+.tchip{display:inline-block;font-family:Consolas,"Ubuntu Mono","DejaVu Sans Mono",monospace;font-size:24px;background:#000;color:#f5f5f5;border-radius:8px;padding:1px 12px;white-space:nowrap;border:1px solid #444;line-height:1.35}
+.pr{color:#7ee2a8;font-weight:700;user-select:none}
+.pr::before{content:"PS> "}
+body[data-os="ubu"] .pr::before{content:"$ "}
+.key{display:inline-block;font-size:22px;font-weight:700;border:2px solid var(--line);border-bottom-width:4px;border-radius:8px;padding:0 9px;background:var(--panel2);white-space:nowrap;line-height:1.3}
+.term{background:#000;color:#f1f1f1;border-radius:14px;border:2px solid #3a3a3a;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.term .bar{display:flex;align-items:center;gap:12px;background:#1c1c1c;padding:6px 14px;font-size:18px;font-weight:700;letter-spacing:.12em;color:#cfcfcf;border-bottom:1px solid #333;font-family:"Segoe UI",Ubuntu,Arial,sans-serif}
+.term .bar .dots{display:flex;gap:6px}
+.term .bar .dots i{width:12px;height:12px;border-radius:50%;background:#555;display:block}
+.term .bar .what{margin-left:auto;letter-spacing:.04em;color:#9fe3b8}
+.term pre{margin:0;padding:12px 18px;font-size:24px;line-height:1.3;white-space:pre;overflow:hidden;color:#f1f1f1}
+.term pre .inp{color:#ffd257;font-weight:700}
+.term .tnote{padding:0 18px 12px;font-size:24px;color:#ffd257}
+.term .cover{display:flex;align-items:center;justify-content:center;padding:22px;gap:14px;flex-direction:column;color:#cfcfcf;font-size:24px}
+.term .cover .btn{font-size:26px}
+
+/* kod muharriri */
+.code{border-radius:14px;border:2px solid var(--line);overflow:hidden;background:var(--ed-bg);display:flex;flex-direction:column;min-height:0;flex-shrink:0}
+.code .head{display:flex;align-items:center;gap:12px;background:var(--ed-head);padding:6px 10px 6px 14px;border-bottom:2px solid var(--line)}
+.code .fname{font-family:Consolas,"Ubuntu Mono","DejaVu Sans Mono",monospace;font-size:22px;font-weight:700;background:var(--ed-bg);border:2px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:2px 14px;margin-bottom:-8px}
+.code .kind{font-size:18px;font-weight:700;letter-spacing:.1em;color:var(--muted)}
+.code .copy{margin-left:auto;font-size:20px;padding:5px 14px}
+.code .copy.done{background:var(--ok-bg);border-color:var(--green);color:var(--green)}
+.code .body{padding:10px 0;font-family:Consolas,"Ubuntu Mono","DejaVu Sans Mono",monospace;font-size:24px;line-height:1.36;overflow:hidden}
+.code .row{display:flex;min-height:1.36em}
+.code .n{flex:0 0 58px;text-align:right;padding-right:16px;color:var(--ed-gutter);user-select:none}
+.code .c{white-space:pre;padding-right:16px}
+.t-kw{color:var(--t-kw);font-weight:700}.t-str{color:var(--t-str)}.t-num{color:var(--t-num)}.t-com{color:var(--t-com);font-style:italic}.t-fn{color:var(--t-fn)}.t-bi{color:var(--t-bi);font-weight:600}.t-esc{color:var(--t-esc);font-weight:700}
+
+/* qadamlar */
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;align-items:baseline;margin:6px 0;flex-wrap:wrap}
+.steps li::before{content:counter(s);flex:0 0 36px;height:36px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:22px;display:inline-flex;align-items:center;justify-content:center;transform:translateY(4px)}
+.steps.big li{margin:14px 0}
+.steps.big li > div{flex:1}
+
+/* jadval */
+table.t{border-collapse:separate;border-spacing:0;width:100%;border:2px solid var(--line);border-radius:14px;overflow:hidden}
+table.t th,table.t td{padding:10px 16px;border-bottom:2px solid var(--line);text-align:left;vertical-align:middle}
+table.t tr:last-child td{border-bottom:0}
+table.t th{background:var(--panel2);font-size:24px}
+table.t td{font-size:28px}
+table.t td:first-child{font-weight:600}
+.oscol{transition:opacity .2s}
+body[data-os="win"] .oscol.u, body[data-os="ubu"] .oscol.w{opacity:.38;font-size:20px}
+body[data-os="win"] .oscol.u .tchip, body[data-os="ubu"] .oscol.w .tchip{font-size:18px}
+body[data-os="win"] .oscol.w, body[data-os="ubu"] .oscol.u{background:var(--panel)}
+body[data-os="win"] th.oscol.w, body[data-os="ubu"] th.oscol.u{background:var(--accent);color:var(--accent-ink);font-size:28px}
+
+/* muqova */
+.cover-wrap{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;flex:1}
+.cover-wrap h1{font-size:84px;line-height:1.05;margin:10px 0 24px}
+.cover-wrap .kick{font-size:26px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.plan{margin:0;padding:0;list-style:none;counter-reset:p}
+.plan li{counter-increment:p;display:flex;gap:16px;align-items:baseline;padding:12px 0;border-bottom:2px solid var(--line);font-size:30px}
+.plan li:last-child{border-bottom:0}
+.plan li::before{content:counter(p);font-weight:800;color:var(--accent);min-width:30px}
+.hint{font-size:24px;color:var(--muted)}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;flex:1;align-content:start}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:24px 28px}
+.card h3{margin:0 0 10px;font-size:34px}
+.card .big{font-size:64px;font-weight:800;color:var(--accent);line-height:1;margin-bottom:10px}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:22px;flex:1;align-content:start}
+.rule{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:20px 26px;display:flex;gap:18px}
+.rule .num{font-size:56px;font-weight:800;color:var(--accent);line-height:1}
+.rule p{margin:0}
+.sig{font-family:Consolas,"Ubuntu Mono","DejaVu Sans Mono",monospace;font-size:32px;background:var(--ed-bg);border:2px solid var(--line);border-radius:14px;padding:12px 22px}
+.reveal-ans{display:none}
+.reveal-ans.on{display:block}
+.quote{border-left:6px solid var(--accent);padding:6px 0 6px 22px;margin:0;font-size:29px}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body data-os="win" data-theme="dark">
+<div id="stage">
+<header>
+  <div class="brand">Python: <span>fayllar bilan ishlash</span></div>
+  <div class="nav">
+    <button class="btn" id="prev" title="Oldingi (←)">← Oldingi</button>
+    <div id="progress" aria-live="polite">1 / 1</div>
+    <button class="btn primary" id="next" title="Keyingi (→)">Keyingi →</button>
+  </div>
+  <span class="seg-label">Tizim:</span>
+  <div class="seg" role="group" aria-label="Operatsion tizim">
+    <button data-os-btn="win" aria-pressed="true">Windows</button>
+    <button data-os-btn="ubu" aria-pressed="false">Ubuntu</button>
+  </div>
+  <button class="btn" id="theme" title="Qorong'i / yorug' rejim">Yorug' rejim</button>
+  <div id="bar"></div>
+</header>
+<aside>
+  <h3>Mavzular</h3>
+  <ul class="topics" id="topics"></ul>
+</aside>
+<main id="slides">
+
+<!-- ============ 1. MUQOVA ============ -->
+<section class="slide" data-topic="Muqova va reja">
+  <div class="cover-wrap">
+    <div>
+      <div class="kick">Python darsi</div>
+      <h1>Python: fayllar bilan ishlash</h1>
+      <p class="lead">Dastur yopilsa ham ma'lumot yo'qolmasligini o'rganamiz.</p>
+      <p class="hint" style="margin-top:40px">Slaydlar: <span class="key">←</span> <span class="key">→</span> tugmalari. Tepada tizimni tanlang: <b>Windows</b> yoki <b>Ubuntu</b>.</p>
+    </div>
+    <div class="box" style="padding:22px 30px">
+      <h4>Bugungi reja</h4>
+      <ol class="plan">
+        <li>Fayllar nima uchun kerak</li>
+        <li><span>open() rejimlari: <code class="i">r</code>, <code class="i">w</code>, <code class="i">a</code></span></li>
+        <li><span><code class="i">with</code> operatori bilan faylni xavfsiz ochish</span></li>
+        <li><span><code class="i">write</code>, <code class="i">writelines</code>, <code class="i">read</code>, <code class="i">readline</code>, <code class="i">for qator in fayl</code></span></li>
+        <li><span><code class="i">encoding="utf-8"</code> va <code class="i">strip()</code> ning ahamiyati</span></li>
+        <li><span><code class="i">FileNotFoundError</code>'ni ushlash, ro'yxatni faylga saqlab qayta o'qish</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. NIMA UCHUN ============ -->
+<section class="slide" data-topic="Nega fayl kerak?">
+  <h2>Fayl nima uchun kerak?</h2>
+  <p class="lead">O'zgaruvchi dastur yopilguncha yashaydi, fayl esa ertaga ham turadi.</p>
+  <div class="cards">
+    <div class="card">
+      <div class="big">Doska</div>
+      <h3>O'zgaruvchi</h3>
+      <p>O'zgaruvchilar vaqtinchalik xotirada (RAM) turadi. Dastur yopilsa, ular o'chib ketadi. Bu doskaga bo'r bilan yozishga o'xshaydi.</p>
+    </div>
+    <div class="card">
+      <div class="big">Daftar</div>
+      <h3>Fayl</h3>
+      <p>Fayl esa daftarga o'xshaydi: yozib qo'yilgan narsa ertaga ham turadi.</p>
+    </div>
+    <div class="card">
+      <div class="big">Misollar</div>
+      <h3>Fayllar qayerda?</h3>
+      <ul style="margin:0;padding-left:32px">
+        <li>o'yindagi rekord</li>
+        <li>telefon kontaktlari</li>
+        <li>Telegram xabarlari</li>
+        <li>sozlamalar</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. QO'LDA (1/2) ============ -->
+<section class="slide" data-topic="Qo'lda ochsak-chi?">
+  <h2>"Qo'lda ochsak tezroq-ku?" <span class="tag">Savol chiqsa · 1/2</span></h2>
+  <p class="quote">Ha, bitta faylni bir marta ko'rish uchun qo'lda ochish tezroq. Lekin biz faylni o'zimiz uchun emas, dastur uchun ochyapmiz. Dasturning qo'li yo'q, u Bloknotni ocha olmaydi. Fayl bilan faqat kod orqali ishlaydi.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box">
+        <h4>Qayerga yozamiz</h4>
+        <div class="where" data-file="poyga1.py"></div>
+      </div>
+      <div class="code" data-src="poyga1.py"></div>
+    </div>
+    <div class="col">
+      <div class="box try"><h4>Musobaqa</h4><p>Bitta o'quvchi <span class="os-win">Bloknotda</span><span class="os-ubu">nano'da</span> 1 dan 1000 gacha sonlarni yozadi, o'qituvchi esa shu kodni ishga tushiradi.</p></div>
+      <div class="result" data-file="poyga1.py" data-out="poyga1.py" data-note="Ekranga hech narsa chiqmaydi. Papkada sonlar.txt paydo bo'ladi."></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">IndentationError: expected an indented block after 'with' statement on line 1</span><span class="fix"><code class="i">for</code> qatori 4 probel, <code class="i">f.write</code> qatori 8 probel ichkarida bo'lsin.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. QO'LDA (2/2) ============ -->
+<section class="slide" data-topic="Qo'lda ochsak-chi?">
+  <h2>"Qo'lda ochsak tezroq-ku?" <span class="tag">Savol chiqsa · 2/2</span></h2>
+  <p class="lead">Endi Python o'sha 1000 ta sonni o'qib, hammasini qo'shib chiqadi.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box">
+        <h4>Qayerga yozamiz</h4>
+        <div class="where" data-file="poyga2.py"></div>
+      </div>
+      <div class="code" data-src="poyga2.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="poyga2.py" data-out="poyga2.py"></div>
+      <div class="box ok"><h4>Xulosa</h4><p>Qo'lda ochganda faylni faqat <b class="hl">KO'RAMIZ</b>, Python bilan esa u bilan <b class="hl">ISHLAYMIZ</b>.</p></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">FileNotFoundError: [Errno 2] No such file or directory: 'sonlar.txt'</span><span class="fix">Avval <code class="i">poyga1.py</code> ni ishga tushiring.</span></div>
+        <div class="err"><span class="msg">ValueError: invalid literal for int() with base 10: ''</span><span class="fix">sonlar.txt ichida bo'sh qator bor. <code class="i">poyga1.py</code> ni qayta ishga tushiring.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5. ISH JOYI ============ -->
+<section class="slide" data-topic="Ish joyi">
+  <h2>Ish joyini tayyorlash</h2>
+  <p class="lead">Hamma ish bitta <code class="i">fayllar_darsi</code> papkasida bo'ladi. Terminal shu papkada ochilishi kerak.</p>
+  <div class="box os-win" style="padding:16px 28px">
+    <ol class="steps big">
+      <li><div>Ish stolida o'ng tugmani bosing: <b>Создать / New → Папка / Folder</b>. Papkani <code class="i">fayllar_darsi</code> deb nomlang.</div></li>
+      <li><div>Papkani oching, bo'sh joyda o'ng tugmani bosib <b>Open in Terminal</b> ni tanlang (Windows 11). Windows 10 da papkaning manzil qatoriga <code class="i">cmd</code> deb yozib, <span class="key">Enter</span> bosing.</div></li>
+      <li><div>Tekshirish uchun <span class="tchip"><span class="pr"></span>python --version</span> deb yozing. <code class="i">Python 3.x.x</code> chiqishi kerak. Microsoft Store ochilsa, Python o'rnatilmagan bo'ladi. Uni python.org saytidan o'rnating va <b>"Add Python to PATH"</b> belgisini qo'ying.</div></li>
+    </ol>
+  </div>
+  <div class="box os-ubu" style="padding:16px 28px">
+    <ol class="steps big">
+      <li><div><b>Files</b> ilovasida Desktop'ni oching. O'ng tugma → <b>New Folder</b> bilan <code class="i">fayllar_darsi</code> papkasini yarating.</div></li>
+      <li><div>Papka ichida bo'sh joyda o'ng tugmani bosib <b>Open in Terminal</b> ni tanlang. Yoki <span class="key">Ctrl+Alt+T</span> bosib, <span class="tchip"><span class="pr"></span>cd ~/Desktop/fayllar_darsi</span> deb yozing.</div></li>
+      <li><div>Tekshirish uchun <span class="tchip"><span class="pr"></span>python3 --version</span> deb yozing.</div></li>
+    </ol>
+  </div>
+  <div class="term" style="max-width:900px">
+    <div class="bar"><span class="dots"><i></i><i></i><i></i></span>TERMINAL<span class="what">Kutilgan natija</span></div>
+    <pre><span class="pr"></span><span class="os-win">python --version</span><span class="os-ubu">python3 --version</span>
+Python 3.x.x</pre>
+  </div>
+</section>
+
+<!-- ============ 6. ISH AYLANASI ============ -->
+<section class="slide" data-topic="Ish aylanasi">
+  <h2>Ish aylanasi</h2>
+  <p class="lead">Har bir dars faylida shu tartibda ishlaymiz. Tanlangan tizim ustuni katta ko'rinadi.</p>
+  <table class="t">
+    <thead><tr><th style="width:30%">Ish</th><th class="oscol w">Windows</th><th class="oscol u">Ubuntu</th></tr></thead>
+    <tbody>
+      <tr><td>Fayl yaratish yoki ochish</td><td class="oscol w"><span class="tchip">notepad dars1.py</span> ("Yangi fayl yaratilsinmi?" → Да / Yes)</td><td class="oscol u"><span class="tchip">nano dars1.py</span></td></tr>
+      <tr><td>Saqlash</td><td class="oscol w"><span class="key">Ctrl+S</span>, keyin Bloknotni yopish</td><td class="oscol u"><span class="key">Ctrl+O</span>, <span class="key">Enter</span>, <span class="key">Ctrl+X</span></td></tr>
+      <tr><td>Ishga tushirish</td><td class="oscol w"><span class="tchip">python dars1.py</span> (ishlamasa <span class="tchip">py dars1.py</span>)</td><td class="oscol u"><span class="tchip">python3 dars1.py</span></td></tr>
+      <tr><td>Fayl ichini ko'rish</td><td class="oscol w"><span class="tchip">type ism.txt</span></td><td class="oscol u"><span class="tchip">cat ism.txt</span></td></tr>
+      <tr><td>Papkadagi fayllar ro'yxati</td><td class="oscol w"><span class="tchip">dir</span></td><td class="oscol u"><span class="tchip">ls</span></td></tr>
+      <tr><td>HTML'ni brauzerda ochish</td><td class="oscol w"><span class="tchip">start salom.html</span></td><td class="oscol u"><span class="tchip">xdg-open salom.html</span></td></tr>
+      <tr><td>Terminalga nusxa qo'yish</td><td class="oscol w"><span class="key">Ctrl+V</span></td><td class="oscol u"><span class="key">Ctrl+Shift+V</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============ 7. 4 QOIDA ============ -->
+<section class="slide" data-topic="4 ta qoida">
+  <h2>Kod yozishning 4 qoidasi</h2>
+  <p class="lead">Shu 4 ta qoidaga amal qilsak, dars davomida xato chiqmaydi.</p>
+  <div class="rules">
+    <div class="rule"><div class="num">1</div><p><code class="i">:</code> dan keyingi qator 4 ta probel ichkariga suriladi. <span class="os-win">Bloknot</span><span class="os-ubu">nano</span> buni o'zi qilmaydi: 4 marta probel bosiladi.</p></div>
+    <div class="rule"><div class="num">2</div><p>Ichida <code class="i">o'</code> yoki <code class="i">g'</code> bor matn qo'shtirnoqqa olinadi: <code class="i">"Fayllarni o'rgandim"</code>. Bittalik tirnoqqa olinsa, SyntaxError chiqadi.</p></div>
+    <div class="rule"><div class="num">3</div><p>Hamma fayllar bitta <code class="i">fayllar_darsi</code> papkasida turadi va tartib bilan ishga tushiriladi. dars5 va dars6 fayllari dars4 yaratgan <code class="i">mevalar.txt</code> ni o'qiydi.</p></div>
+    <div class="rule"><div class="num">4</div><p>Python kodi terminalga emas, faylga yoziladi. Terminalga faqat buyruqlar yoziladi.</p></div>
+  </div>
+  <div class="cols even" style="flex:0 0 auto">
+    <div class="code" data-src="namuna.py" data-label="FAYLGA YOZILADI"></div>
+    <div class="term">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span>TERMINAL<span class="what">Terminalga faqat buyruq</span></div>
+      <pre><span class="pr"></span><span class="os-win">python dars1.py</span><span class="os-ubu">python3 dars1.py</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 8. DARS1 ============ -->
+<section class="slide" data-topic="dars1: ism saqlash">
+  <h2>dars1.py — fayl nima uchun kerak</h2>
+  <p class="lead">Dastur yopilsa ham kiritilgan ism faylda saqlanib qoladi.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box"><h4>Qayerga yozamiz</h4><div class="where" data-file="dars1.py" data-view="ism.txt"></div></div>
+      <div class="code" data-src="dars1.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="dars1.py" data-out="dars1.py" data-caption="&quot;Ali&quot; kiritilganda"></div>
+      <div class="box try"><h4>Ko'rsatish</h4><p>Dastur yopildi, lekin papkada <code class="i">ism.txt</code> paydo bo'ldi va ism saqlanib qoldi. Tekshiring: <span class="tchip os-win">dir</span><span class="tchip os-ubu">ls</span></p></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">can't open file '...dars1.py': [Errno 2] No such file or directory</span><span class="fix">Terminal <code class="i">fayllar_darsi</code> papkasida emas yoki fayl saqlanmagan. <span class="tchip os-win">dir</span><span class="tchip os-ubu">ls</span> bilan tekshiring.</span></div>
+        <div class="err"><span class="msg">SyntaxError: '(' was never closed</span><span class="fix">Qavs yopilmagan: har bir <code class="i">(</code> ga bitta <code class="i">)</code> bo'lsin.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 9. REJIMLAR ============ -->
+<section class="slide" data-topic="open() rejimlari">
+  <h2>open() rejimlari</h2>
+  <p class="lead">Faylni ochganda unga nima qilmoqchi ekanimizni rejim bilan aytamiz.</p>
+  <div class="sig">open(<span class="t-str">"fayl_nomi.txt"</span>, <span class="t-str">"rejim"</span>, encoding=<span class="t-str">"utf-8"</span>)</div>
+  <table class="t">
+    <thead><tr><th>Rejim</th><th>Ma'nosi</th><th>Fayl yo'q bo'lsa</th><th>Fayl bor bo'lsa</th></tr></thead>
+    <tbody>
+      <tr><td><code class="i">"r"</code></td><td>o'qish</td><td>xato: FileNotFoundError</td><td>o'qiydi</td></tr>
+      <tr><td><code class="i">"w"</code></td><td>yozish</td><td>yangi fayl yaratadi</td><td>ichini <b class="hl">O'CHIRIB</b>, boshidan yozadi</td></tr>
+      <tr><td><code class="i">"a"</code></td><td>qo'shish</td><td>yangi fayl yaratadi</td><td>oxiriga qo'shadi</td></tr>
+    </tbody>
+  </table>
+  <div class="cols even" style="flex:0 0 auto">
+    <div class="box ok"><h4>Eslab qolish uchun</h4><p><b class="hl">w</b> faylni tozalab yozadi, <b class="hl">a</b> davomiga yozadi.</p></div>
+    <div class="box warn"><h4>Agar xato chiqsa</h4>
+      <div class="err"><span class="msg">FileNotFoundError: [Errno 2] No such file or directory</span><span class="fix"><code class="i">"r"</code> faqat bor faylni ochadi. Nomini tekshiring yoki faylni avval <code class="i">"w"</code> bilan yarating.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10. DARS2 ============ -->
+<section class="slide" data-topic="dars2: rejimlar">
+  <h2>dars2.py — rejimlar amalda</h2>
+  <p class="lead">Avval "w" bilan yozamiz, keyin "a" bilan qo'shamiz, oxirida "r" bilan o'qiymiz.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box"><h4>Qayerga yozamiz</h4><div class="where" data-file="dars2.py"></div></div>
+      <div class="code" data-src="dars2.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="dars2.py" data-out="dars2.py"></div>
+      <div class="box try"><h4>Tajriba</h4><p>Dasturni 3 marta ishga tushiring, har safar 2 qator chiqadi. Keyin birinchi qatordagi <code class="i">"w"</code> ni <code class="i">"a"</code> ga almashtirib, yana 3 marta ishga tushiring: qatorlar 4, 6, 8 bo'lib ko'payadi.</p></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">IndentationError: expected an indented block after 'with' statement on line 1</span><span class="fix"><code class="i">f.write</code> oldiga 4 ta probel qo'ying.</span></div>
+        <div class="err"><span class="msg">SyntaxError: unterminated string literal</span><span class="fix"><code class="i">o'rgandim</code> bor matnni <code class="i">"</code> qo'shtirnoqqa oling.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11. DARS3 ============ -->
+<section class="slide" data-topic="dars3: with">
+  <h2>dars3.py — with operatori</h2>
+  <p class="lead">with faylni o'zi yopadi, close() ni unutib qo'yish xavfi yo'q.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box"><h4>Qayerga yozamiz</h4><div class="where" data-file="dars3.py"></div></div>
+      <div class="code" data-src="dars3.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="dars3.py" data-out="dars3.py"></div>
+      <div class="box ok"><h4>Tushuntirish</h4><p>Eski usulda close() ni o'zingiz yozishingiz kerak, unutsangiz muammo chiqadi. with esa faylni o'zi yopadi, hatto xato chiqsa ham. Uni o'zi yopiladigan eshik deb tasavvur qiling.</p></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">ValueError: I/O operation on closed file.</span><span class="fix"><code class="i">f.write(...)</code> with ichida, 4 probel bilan yozilsin.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12. DARS4 ============ -->
+<section class="slide" data-topic="dars4: write">
+  <h2>dars4.py — write va writelines</h2>
+  <p class="lead">write() bitta matn yozadi, writelines() ro'yxatdagi hamma matnlarni yozadi.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box"><h4>Qayerga yozamiz</h4><div class="where" data-file="dars4.py" data-view="mevalar.txt"></div></div>
+      <div class="code" data-src="dars4.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="dars4.py" data-out="dars4.py" data-note="Fayl ichida 5 qator bo'ladi: olma, nok, uzum, anor, behi."></div>
+      <div class="box ok"><h4>Muhim</h4><p>write() va writelines() <code class="i">\n</code> belgisini o'zi qo'shmaydi.</p></div>
+      <div class="box try"><h4>Tajriba</h4><p><code class="i">"olma\n"</code> dagi <code class="i">\n</code> ni o'chirib ko'ring, faylda <code class="i">olmanok</code> chiqadi.</p></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">TypeError: write() argument must be str, not int</span><span class="fix">Faylga faqat matn yoziladi: sonni <code class="i">str()</code> bilan o'rang.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13. DARS5 (1/2) ============ -->
+<section class="slide" data-topic="dars5: read, for">
+  <h2>dars5.py — read, readline, for <span class="tag">1/2</span></h2>
+  <p class="lead">Bitta faylni uch xil usulda o'qiymiz. Natijani ochishdan oldin taxmin qiling.</p>
+  <div class="cols" style="grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)">
+    <div class="col">
+      <div class="box"><h4>Qayerga yozamiz</h4><div class="where" data-file="dars5.py" data-short="1"></div></div>
+      <div class="code" data-src="dars5.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="dars5.py" data-out="dars5.py"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14. DARS5 (2/2) ============ -->
+<section class="slide" data-topic="dars5: read, for">
+  <h2>dars5.py — read, readline, for <span class="tag">2/2</span></h2>
+  <p class="lead">Natijadagi bo'sh qatorlar qayerdan keldi va qaysi usul qachon kerak?</p>
+  <div class="box try">
+    <h4>Bolalarga savol</h4>
+    <p style="font-size:34px;font-weight:700">"Qatorlar orasida nega bo'sh joy bor?"</p>
+    <button class="btn primary" data-reveal="ans5" style="margin-top:8px">Javobni ko'rsatish</button>
+    <p class="reveal-ans" id="ans5">Javob: har bir qator oxirida <code class="i">\n</code> turibdi, ustiga print() ham o'zidan yana bitta yangi qator qo'shadi. Buni keyingi mavzuda <code class="i">strip()</code> bilan tuzatamiz.</p>
+  </div>
+  <div class="box ok">
+    <h4>Qaysi usul qachon kerak</h4>
+    <ul>
+      <li>butun faylni bir butun ko'rish uchun <code class="i">read()</code>;</li>
+      <li>bitta qator olish uchun <code class="i">readline()</code> (fayl tugagach <code class="i">""</code> qaytaradi);</li>
+      <li>har bir qator bilan ishlash uchun <code class="i">for</code>.</li>
+    </ul>
+  </div>
+  <div class="box warn"><h4>Agar xato chiqsa</h4>
+    <div class="err"><span class="msg">FileNotFoundError: [Errno 2] No such file or directory: 'mevalar.txt'</span><span class="fix">mevalar.txt ni dars4.py yaratadi. Avval <span class="tchip"><span class="pr"></span><span class="os-win">python dars4.py</span><span class="os-ubu">python3 dars4.py</span></span>, keyin dars5.py ni ishga tushiring.</span></div>
+  </div>
+</section>
+
+<!-- ============ 15. DARS6 ============ -->
+<section class="slide" data-topic="dars6: strip()">
+  <h2>dars6.py — strip() va encoding</h2>
+  <p class="lead">strip() qator chetidagi <code class="i">\n</code> va probellarni olib tashlaydi, shunda bo'sh qatorlar yo'qoladi.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box"><h4>Qayerga yozamiz</h4><div class="where" data-file="dars6.py"></div></div>
+      <div class="code" data-src="dars6.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="dars6.py" data-out="dars6.py"></div>
+      <div class="box ok"><h4>Nega False?</h4><p><code class="i">"olma\n"</code> va <code class="i">"olma"</code> bir xil emas: oxirida <code class="i">\n</code> bor. strip() dan keyin ular teng bo'ladi.</p></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">FileNotFoundError: [Errno 2] No such file or directory: 'mevalar.txt'</span><span class="fix">Avval dars4.py ni ishga tushiring.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16. DARS7 ============ -->
+<section class="slide" data-topic="dars7: xatoni ushlash">
+  <h2>dars7.py — FileNotFoundError'ni ushlash</h2>
+  <p class="lead">Fayl topilmasa dastur yiqilmaydi: xatoni try/except bilan ushlaymiz.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box"><h4>Qayerga yozamiz</h4><div class="where" data-file="dars7.py" data-short="1"></div></div>
+      <div class="code" data-src="dars7.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="dars7.py" data-out="dars7.py"></div>
+      <div class="box ok"><h4>Tushuntirish</h4><p><code class="i">"r"</code> rejimida yo'q fayl ochilsa FileNotFoundError chiqadi. Dastur birinchi marta ishlaganda fayl hali yo'q, bu odatiy holat.</p></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">IndentationError: expected an indented block after 'try' statement on line 2</span><span class="fix"><code class="i">try:</code> dan keyingi qatorlar yana 4 probel ichkarida bo'lsin.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 17. DARS8 ============ -->
+<section class="slide" data-topic="dars8: ro'yxat">
+  <h2>dars8.py — ro'yxatni faylga saqlab qayta o'qish</h2>
+  <p class="lead">Ro'yxat → fayl → yana ro'yxat. Dastur yopilsa ham baholar saqlanadi.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="box"><h4>Qayerga yozamiz</h4><div class="where" data-file="dars8.py" data-short="1"></div></div>
+      <div class="code" data-src="dars8.py"></div>
+    </div>
+    <div class="col">
+      <div class="result" data-file="dars8.py" data-out="dars8.py"></div>
+      <div class="box ok"><h4>Muhim</h4><p>Faylga faqat matn yoziladi: <code class="i">str(b)</code>. Fayldan o'qilgani ham matn: hisoblash uchun <code class="i">int()</code>.</p></div>
+      <div class="box warn"><h4>Agar xato chiqsa</h4>
+        <div class="err"><span class="msg">TypeError: write() argument must be str, not int</span><span class="fix"><code class="i">f.write(str(b) + "\n")</code> deb yozing.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 18. XULOSA ============ -->
+<section class="slide" data-topic="Xulosa">
+  <h2>Xulosa</h2>
+  <p class="lead">Bugun o'rganganlarimiz:</p>
+  <div class="box" style="padding:20px 30px">
+    <ul style="font-size:30px">
+      <li>Fayl — dastur yopilgandan keyin ham saqlanadigan ma'lumot.</li>
+      <li>Rejimlar: <code class="i">"r"</code> o'qish, <code class="i">"w"</code> qaytadan yozish (eskisi o'chadi!), <code class="i">"a"</code> oxiriga qo'shish.</li>
+      <li>Har doim <code class="i">with open(..., encoding="utf-8") as f:</code> — fayl o'zi yopiladi.</li>
+      <li><code class="i">write()</code> faqat matn yozadi va <code class="i">\n</code> ni o'zi qo'shmaydi.</li>
+      <li><code class="i">read()</code> — hammasi, <code class="i">readline()</code> — bitta qator, <code class="i">for qator in f</code> — qatorma-qator.</li>
+      <li>Qatorlarni <code class="i">strip()</code> qiling, sonlarni <code class="i">int()</code> bilan qaytaring.</li>
+      <li>O'qishni <code class="i">try/except FileNotFoundError</code> bilan himoyalang.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- ================= PYTHON KODLARI (o'zgartirmasdan) ================= -->
+<script type="text/plain" id="src-poyga1.py">
+with open("sonlar.txt", "w", encoding="utf-8") as f:
+    for i in range(1, 1001):
+        f.write(str(i) + "\n")
+</script>
+<script type="text/plain" id="out-poyga1.py">
+</script>
+<script type="text/plain" id="src-poyga2.py">
+jami = 0
+with open("sonlar.txt", "r", encoding="utf-8") as f:
+    for qator in f:
+        jami += int(qator.strip())
+print(jami)
+</script>
+<script type="text/plain" id="out-poyga2.py">
+500500
+</script>
+<script type="text/plain" id="src-namuna.py">
+print("Fayllarni o'rgandim")
+</script>
+<script type="text/plain" id="src-dars1.py">
+ism = input("Ismingiz: ")
+print("Salom,", ism)
+
+with open("ism.txt", "w", encoding="utf-8") as f:
+    f.write(ism)
+
+print("Ismingiz ism.txt fayliga saqlandi!")
+</script>
+<script type="text/plain" id="out-dars1.py">
+Ismingiz: [[Ali]]
+Salom, Ali
+Ismingiz ism.txt fayliga saqlandi!
+</script>
+<script type="text/plain" id="src-dars2.py">
+with open("kundalik.txt", "w", encoding="utf-8") as f:
+    f.write("1-kun: Python boshladim\n")
+
+with open("kundalik.txt", "a", encoding="utf-8") as f:
+    f.write("2-kun: Fayllarni o'rgandim\n")
+
+with open("kundalik.txt", "r", encoding="utf-8") as f:
+    print(f.read())
+</script>
+<script type="text/plain" id="out-dars2.py">
+1-kun: Python boshladim
+2-kun: Fayllarni o'rgandim
+
+</script>
+<script type="text/plain" id="src-dars3.py">
+f = open("eski.txt", "w", encoding="utf-8")
+f.write("Eski usul\n")
+f.close()
+
+with open("yangi.txt", "w", encoding="utf-8") as f:
+    f.write("Yangi usul\n")
+
+print("Fayl yopildimi?", f.closed)
+</script>
+<script type="text/plain" id="out-dars3.py">
+Fayl yopildimi? True
+</script>
+<script type="text/plain" id="src-dars4.py">
+with open("mevalar.txt", "w", encoding="utf-8") as f:
+    f.write("olma\n")
+    f.write("nok\n")
+    f.writelines(["uzum\n", "anor\n", "behi\n"])
+
+print("mevalar.txt tayyor!")
+</script>
+<script type="text/plain" id="out-dars4.py">
+mevalar.txt tayyor!
+</script>
+<script type="text/plain" id="src-dars5.py">
+print("--- read() ---")
+with open("mevalar.txt", "r", encoding="utf-8") as f:
+    print(f.read())
+
+print("--- readline() ---")
+with open("mevalar.txt", "r", encoding="utf-8") as f:
+    print(f.readline())
+    print(f.readline())
+
+print("--- for ---")
+with open("mevalar.txt", "r", encoding="utf-8") as f:
+    for qator in f:
+        print(qator)
+</script>
+<script type="text/plain" id="out-dars5.py">
+--- read() ---
+olma
+nok
+uzum
+anor
+behi
+
+--- readline() ---
+olma
+
+nok
+
+--- for ---
+olma
+
+nok
+
+uzum
+
+anor
+
+behi
+
+</script>
+<script type="text/plain" id="src-dars6.py">
+with open("mevalar.txt", "r", encoding="utf-8") as f:
+    for qator in f:
+        print(qator.strip())
+
+qator = "olma\n"
+print(qator == "olma")
+print(qator.strip() == "olma")
+</script>
+<script type="text/plain" id="out-dars6.py">
+olma
+nok
+uzum
+anor
+behi
+False
+True
+</script>
+<script type="text/plain" id="src-dars7.py">
+def fayl_oqi(nom):
+    try:
+        with open(nom, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        print(f"'{nom}' topilmadi, bo'sh matn qaytaramiz")
+        return ""
+
+with open("bor.txt", "w", encoding="utf-8") as f:
+    f.write("Men borman!")
+
+print(fayl_oqi("bor.txt"))
+print(repr(fayl_oqi("yoq.txt")))
+</script>
+<script type="text/plain" id="out-dars7.py">
+Men borman!
+'yoq.txt' topilmadi, bo'sh matn qaytaramiz
+''
+</script>
+<script type="text/plain" id="src-dars8.py">
+baholar = [5, 4, 5, 3, 4]
+
+with open("baholar.txt", "w", encoding="utf-8") as f:
+    for b in baholar:
+        f.write(str(b) + "\n")
+
+oqilgan = []
+with open("baholar.txt", encoding="utf-8") as f:
+    for qator in f:
+        oqilgan.append(int(qator))
+
+print(oqilgan)
+print("O'rtacha:", sum(oqilgan) / len(oqilgan))
+</script>
+<script type="text/plain" id="out-dars8.py">
+[5, 4, 5, 3, 4]
+O'rtacha: 4.2
+</script>
+
+<script>
+(function(){
+"use strict";
+var $ = function(s, r){ return (r || document).querySelector(s); };
+var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+/* ---------- xavfsiz localStorage ---------- */
+function load(k, d){ try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+function save(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+/* <script type=text/plain> dan toza matn: CRLF, nbsp, tab va chetdagi bo'sh qatorlarsiz */
+function raw(id){
+  var el = document.getElementById(id);
+  if (!el) return null;
+  var t = el.textContent.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").replace(/\t/g, "    ");
+  t = t.replace(/^\n/, "").replace(/\n$/, "");
+  return t.split("\n").map(function(l){ return l.replace(/ +$/, ""); }).join("\n");
+}
+
+/* ---------- Python sintaksis ranglash ---------- */
+var KW = {}; "False None True and as assert break class continue def del elif else except finally for from global if import in is lambda not or pass raise return try while with yield".split(" ").forEach(function(w){ KW[w] = 1; });
+var BI = {}; "print input open int str float len range sum repr list FileNotFoundError ValueError TypeError".split(" ").forEach(function(w){ BI[w] = 1; });
+function hlString(s){
+  return s.split(/(\\.)/).map(function(p){
+    return /^\\.$/.test(p) ? '<span class="t-esc">' + esc(p) + "</span>" : esc(p);
+  }).join("");
+}
+function hl(line){
+  var re = /(#.*$)|((?:[rRbBfF]{1,2})?("|')(?:\\.|(?!\3)[^\\])*\3?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|([\s\S])/g;
+  var out = "", m;
+  while ((m = re.exec(line)) !== null) {
+    if (m[1]) out += '<span class="t-com">' + esc(m[1]) + "</span>";
+    else if (m[2]) out += '<span class="t-str">' + hlString(m[2]) + "</span>";
+    else if (m[4]) out += '<span class="t-num">' + m[4] + "</span>";
+    else if (m[5]) {
+      var w = m[5], after = line.slice(re.lastIndex);
+      if (KW[w]) out += '<span class="t-kw">' + w + "</span>";
+      else if (BI[w]) out += '<span class="t-bi">' + w + "</span>";
+      else if (/^\s*\(/.test(after)) out += '<span class="t-fn">' + w + "</span>";
+      else out += w;
+    }
+    else out += esc(m[6]);
+  }
+  return out;
+}
+
+/* ---------- nusxalash ---------- */
+function copyText(t){
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = t; ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.top = "0"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    return Promise.resolve(ok);
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(t).then(function(){ return true; }, fallback);
+  }
+  return fallback();
+}
+
+/* ---------- kod bloklari ---------- */
+$$(".code[data-src]").forEach(function(box){
+  var name = box.getAttribute("data-src");
+  var code = raw("src-" + name);
+  if (code === null) { box.textContent = "Kod topilmadi: " + name; return; }
+  if (/[\u201c\u201d\u2018\u2019]/.test(code)) console.error("Egri qo'shtirnoq bor: " + name);
+  var head = document.createElement("div"); head.className = "head";
+  head.innerHTML = '<span class="fname">' + esc(name) + '</span><span class="kind">' + esc(box.getAttribute("data-label") || "PYTHON FAYL") + '</span><button class="btn copy" type="button">Nusxalash</button>';
+  var body = document.createElement("div"); body.className = "body";
+  body.innerHTML = code.split("\n").map(function(l, i){
+    return '<div class="row"><span class="n">' + (i + 1) + '</span><span class="c">' + hl(l) + "</span></div>";
+  }).join("");
+  box.appendChild(head); box.appendChild(body);
+  var btn = $(".copy", head), timer;
+  btn.addEventListener("click", function(){
+    copyText(code).then(function(ok){
+      btn.textContent = ok ? "Nusxalandi ✓" : "Nusxalab bo'lmadi";
+      btn.classList.toggle("done", ok);
+      clearTimeout(timer);
+      timer = setTimeout(function(){ btn.textContent = "Nusxalash"; btn.classList.remove("done"); }, 1800);
+    });
+  });
+});
+
+/* ---------- "Qayerga yozamiz" qadamlari ---------- */
+function chip(win, ubu){
+  return '<span class="tchip"><span class="pr"></span><span class="os-win">' + esc(win) + '</span><span class="os-ubu">' + esc(ubu) + "</span></span>";
+}
+$$(".where[data-file]").forEach(function(w){
+  var f = w.getAttribute("data-file"), view = w.getAttribute("data-view"), short = w.getAttribute("data-short");
+  var html = '<ol class="steps">';
+  html += "<li><span>Faylni oching: " + chip("notepad " + f, "nano " + f) +
+          '<span class="os-win"> → Да / Yes</span></span></li>';
+  if (!short) {
+    html += '<li><span>Kodni yozing, keyin saqlang: <span class="os-win"><span class="key">Ctrl+S</span>, Bloknotni yoping</span>' +
+            '<span class="os-ubu"><span class="key">Ctrl+O</span> <span class="key">Enter</span> <span class="key">Ctrl+X</span></span></span></li>';
+  } else {
+    html += '<li><span>Yozing va saqlang: <span class="os-win"><span class="key">Ctrl+S</span></span><span class="os-ubu"><span class="key">Ctrl+O</span> <span class="key">Enter</span> <span class="key">Ctrl+X</span></span></span></li>';
+  }
+  html += "<li><span>Ishga tushiring: " + chip("python " + f, "python3 " + f) + "</span></li>";
+  if (view) html += "<li><span>Faylni ko'ring: " + chip("type " + view, "cat " + view) + "</span></li>";
+  w.innerHTML = html + "</ol>";
+});
+
+/* ---------- Natija (avval yashirin) ---------- */
+$$(".result[data-out]").forEach(function(r){
+  var f = r.getAttribute("data-file"), out = raw("out-" + r.getAttribute("data-out")) || "";
+  var note = r.getAttribute("data-note"), cap = r.getAttribute("data-caption");
+  var body = '<span class="pr"></span><span class="os-win">python ' + esc(f) + '</span><span class="os-ubu">python3 ' + esc(f) + "</span>";
+  if (out.length) body += "\n" + esc(out).replace(/\[\[(.*?)\]\]/g, '<span class="inp">$1</span>');
+  r.className += " term";
+  r.innerHTML = '<div class="bar"><span class="dots"><i></i><i></i><i></i></span>TERMINAL<span class="what">Natija' + (cap ? " · " + esc(cap) : "") + "</span></div>" +
+    '<div class="cover"><span>Avval taxmin qiling: nima chiqadi?</span><button class="btn primary" type="button">Natijani ko\'rsatish</button></div>' +
+    '<pre hidden>' + body + "</pre>" + (note ? '<div class="tnote" hidden>' + esc(note) + "</div>" : "");
+  var cover = $(".cover", r), pre = $("pre", r);
+  $("button", cover).addEventListener("click", function(){ cover.hidden = true; cover.style.display = "none"; pre.hidden = false; var tn = $(".tnote", r); if (tn) tn.hidden = false; });
+});
+
+$$("[data-reveal]").forEach(function(b){
+  b.addEventListener("click", function(){ var t = document.getElementById(b.getAttribute("data-reveal")); t.classList.add("on"); b.style.display = "none"; });
+});
+
+/* ---------- slaydlar ---------- */
+var slides = $$(".slide"), cur = 0, N = slides.length;
+var topicList = $("#topics"), topics = [];
+slides.forEach(function(s, i){
+  var t = s.getAttribute("data-topic");
+  if (!topics.length || topics[topics.length - 1].name !== t) topics.push({ name: t, first: i });
+  s.setAttribute("data-tix", topics.length - 1);
+});
+topics.forEach(function(t, k){
+  var li = document.createElement("li");
+  li.innerHTML = '<button type="button"><span class="k">' + (k + 1) + "</span><span>" + esc(t.name) + "</span></button>";
+  li.firstChild.addEventListener("click", function(){ go(t.first); });
+  topicList.appendChild(li);
+});
+var topicBtns = $$("#topics button");
+
+function go(i){
+  cur = Math.max(0, Math.min(N - 1, i));
+  slides.forEach(function(s, k){ s.classList.toggle("active", k === cur); });
+  $("#progress").textContent = (cur + 1) + " / " + N;
+  $("#bar").style.width = ((cur + 1) / N * 100) + "%";
+  var tix = +slides[cur].getAttribute("data-tix");
+  topicBtns.forEach(function(b, k){ b.classList.toggle("active", k === tix); });
+  $("#prev").disabled = cur === 0; $("#next").disabled = cur === N - 1;
+  try { history.replaceState(null, "", "#" + (cur + 1)); } catch (e) {}
+}
+$("#prev").addEventListener("click", function(){ go(cur - 1); });
+$("#next").addEventListener("click", function(){ go(cur + 1); });
+document.addEventListener("keydown", function(e){
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(cur + 1); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(cur - 1); }
+  else if (e.key === "Home") { e.preventDefault(); go(0); }
+  else if (e.key === "End") { e.preventDefault(); go(N - 1); }
+});
+
+/* ---------- OS va mavzu ---------- */
+function setOS(os){
+  if (os !== "win" && os !== "ubu") os = "win";
+  document.body.setAttribute("data-os", os);
+  $$("[data-os-btn]").forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-os-btn") === os ? "true" : "false"); });
+  save("dars-os", os);
+}
+$$("[data-os-btn]").forEach(function(b){ b.addEventListener("click", function(){ setOS(b.getAttribute("data-os-btn")); }); });
+function setTheme(t){
+  if (t !== "light") t = "dark";
+  document.body.setAttribute("data-theme", t);
+  $("#theme").textContent = t === "dark" ? "Yorug' rejim" : "Qorong'i rejim";
+  save("dars-theme", t);
+}
+$("#theme").addEventListener("click", function(){ setTheme(document.body.getAttribute("data-theme") === "dark" ? "light" : "dark"); });
+
+/* ---------- 1920x1080 ga moslash ---------- */
+function fit(){
+  var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  var st = $("#stage");
+  st.style.transform = "scale(" + s + ")";
+  st.style.left = Math.max(0, (window.innerWidth - 1920 * s) / 2) + "px";
+  st.style.top = Math.max(0, (window.innerHeight - 1080 * s) / 2) + "px";
+}
+window.addEventListener("resize", fit);
+
+var q = new URLSearchParams(location.search);
+setOS(q.get("os") || load("dars-os", "win"));
+setTheme(q.get("theme") || load("dars-theme", "dark"));
+fit();
+var h = parseInt((location.hash || "").slice(1), 10);
+go(isNaN(h) ? 0 : h - 1);
+
+/* ---------- tekshiruv rejimi: dars.html?check ---------- */
+if (q.has("reveal") || q.has("check")) {
+  $$(".result .cover button, [data-reveal]").forEach(function(b){ b.click(); });
+}
+if (q.has("check")) {
+  var rep = [];
+  ["win", "ubu"].forEach(function(os){
+    setOS(os);
+    slides.forEach(function(s, i){
+      go(i);
+      if (s.scrollHeight > s.clientHeight + 1) rep.push(os + " slayd " + (i + 1) + ": balandlik " + s.scrollHeight + " > " + s.clientHeight);
+      $$(".code .body, .term pre, .box, table", s).forEach(function(el){
+        if (el.offsetParent && el.scrollWidth > el.clientWidth + 1) rep.push(os + " slayd " + (i + 1) + ": eni sig'madi (" + el.className + ") " + el.scrollWidth + " > " + el.clientWidth);
+      });
+      var sr = s.getBoundingClientRect();
+      $$("*", s).forEach(function(el){
+        var r = el.getBoundingClientRect();
+        if (r.width && (r.bottom > sr.bottom + 1 || r.right > sr.right + 1)) rep.push(os + " slayd " + (i + 1) + ": chiqib ketdi <" + el.tagName + " " + el.className + ">");
+      });
+    });
+  });
+  var pre = document.createElement("pre"); pre.id = "check-report";
+  pre.textContent = "CHECK " + N + " slides\n" + (rep.length ? rep.join("\n") : "OK");
+  document.body.appendChild(pre);
+}
+})();
+</script>
+</body>
+</html>
